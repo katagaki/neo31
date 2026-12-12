@@ -203,8 +203,8 @@ window.addEventListener('pagehide', () => { if (!Store.wiped) Store.flush(); });
 /* Rich documents keep formatting, but never active content from imported files. */
 function safeDocumentHTML(html) {
   const parsed = new DOMParser().parseFromString(html, 'text/html');
-  const tags = new Set(['P', 'DIV', 'SPAN', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'SUB', 'SUP', 'FONT', 'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'IMG']);
-  const styles = ['font-family', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'margin-right', 'text-indent', 'color', 'background-color', 'width', 'height', 'float'];
+  const tags = new Set(['P', 'DIV', 'SPAN', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'SUB', 'SUP', 'FONT', 'H1', 'H2', 'H3', 'UL', 'OL', 'LI', 'IMG', 'TABLE', 'TBODY', 'TR', 'TD', 'TH', 'HR']);
+  const styles = ['font-family', 'font-size', 'font-weight', 'font-style', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'margin-right', 'text-indent', 'color', 'background-color', 'width', 'height', 'float', 'border', 'border-top', 'border-collapse', 'padding', 'min-width', 'break-before'];
   for (const el of [...parsed.body.querySelectorAll('*')]) {
     if (!tags.has(el.tagName)) { el.remove(); continue; }
     const style = styles.map(key => { const value = el.style.getPropertyValue(key); return value && !/url\s*\(|expression\s*\(/i.test(value) ? `${key}:${value}` : ''; }).filter(Boolean).join(';');
