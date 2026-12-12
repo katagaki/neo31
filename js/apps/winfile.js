@@ -72,7 +72,7 @@
         drives.append(
           dl('a', 's_floppy', () => msgBox('There is no disk in drive A.\n\nInsert a disk, and then try again.', 'File Manager', { icon: 'exclaim', owner: fm, buttons: 'retrycancel' })),
           dl('c', 's_drive', () => {}, true),
-          h('div', { style: { marginLeft: '20px' }, text: 'C: [MS-DOS_6]' }));
+          dw.volEl = h('div', { style: { marginLeft: '20px' }, text: `C: [${volLabel()}]` }));
 
         dw.entries = () => {
           if (search) return search.results.map(r => ({ name: r, node: FS.get(r), full: r })).filter(e => e.node);
@@ -394,7 +394,12 @@
             { label: 'Searc&h...', action: search },
             { label: '&Select Files...', action: selectFiles }, '-',
             { label: 'E&xit', action: () => fm.close() }] },
-          { label: '&Disk', items: [{ label: '&Copy Disk...', action: diskMsg }, { label: '&Label Disk...', action: () => msgBox('Volume label: MS-DOS_6', 'Label Disk', { owner: fm }) }, { label: '&Format Disk...', action: diskMsg }, { label: '&Make System Disk...', action: diskMsg }, '-', { label: 'Select &Drive...', action: () => {} }] },
+          { label: '&Disk', items: [{ label: '&Copy Disk...', action: diskMsg }, { label: '&Label Disk...', action: () => dialog({ title: 'Label Disk', w: 250, h: 76, owner: fm, build(d) {
+            const t = UI.text(volLabel(), { maxLength: 11 });
+            d.add(UI.label('&Label:', t), 10, 14); d.add(t, 56, 10, 100);
+            d.add(UI.button('OK', { default: true, onClick: () => { setVolLabel(t.value); d.close(); dws.forEach(x => { x.volEl.textContent = `C: [${volLabel()}]`; x.refresh(); }); } }), 168, 8, 72, 25);
+            d.add(UI.button('Cancel', { cancel: true, onClick: () => d.close() }), 168, 38, 72, 25);
+          } }) }, { label: '&Format Disk...', action: diskMsg }, { label: '&Make System Disk...', action: diskMsg }, '-', { label: 'Select &Drive...', action: () => {} }] },
           { label: '&Tree', items: [
             { label: 'E&xpand One Level', key: '+', action: () => { const dw = active(); if (dw) { dw.expanded.add(dw.dir); dw.renderTree(); } } },
             { label: 'Expand &Branch', key: '*', action: () => { const dw = active(); if (!dw) return; const walk = p => { dw.expanded.add(p); for (const e of FS.list(p) || []) if (e.node.t === 'd') walk(FS.join(p, e.name)); }; walk(dw.dir); dw.renderTree(); } },

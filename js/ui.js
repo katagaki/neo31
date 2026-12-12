@@ -385,7 +385,7 @@ function fileDialog(opts = {}) {
         onActivate: it => { dir = it.path; refresh(); }
       });
       const types = UI.combo({ items: filters.map(f => f[0]), onChange: (_, i) => { pattern = filters[i][1]; name.value = pattern.toLowerCase(); refresh(); } });
-      const drives = UI.combo({ items: [{ text: 'c: [ms-dos_6]', icon: 's_drive' }, { text: 'a:', icon: 's_floppy' }], onChange: (it, i) => {
+      const drives = UI.combo({ items: [{ text: `c: [${volLabel().toLowerCase()}]`, icon: 's_drive' }, { text: 'a:', icon: 's_floppy' }], onChange: (it, i) => {
         if (i === 1) {
           msgBox('Cannot read from drive A.', opts.title || 'Open', { icon: 'exclaim', owner: d.win, buttons: 'retrycancel' }).then(() => drives.set(0, false));
         }

@@ -15,6 +15,40 @@
         minHeight: '100%', padding: '8px 14px 40px', outline: 'none', font: '13px/1.35 Arial, Helvetica, sans-serif', color: '#000',
         userSelect: 'text', webkitUserSelect: 'text', background: '#fff', fontWeight: 'normal'
       } });
+      const PAGE_LINES = 54;
+      const pageLines = () => doc.innerText.replace(/\n$/, '').split('\n');
+      const pageCount = () => Math.max(1, Math.ceil(pageLines().length / PAGE_LINES));
+      /* headers and footers are printed on every page; &p is the page number, &d the date, &f the file name */
+      const printText = () => {
+        if (!layout.header && !layout.footer) return doc.innerText;
+        const lines = pageLines(), n = pageCount(), out = [];
+        for (let p = 0; p < n; p++) {
+          const hf = t => t.replace(/&p/gi, String(p + 1)).replace(/&d/gi, Intl31.date(Sys.now())).replace(/&f/gi, name());
+          if (layout.header) out.push(hf(layout.header), '');
+          out.push(...lines.slice(p * PAGE_LINES, (p + 1) * PAGE_LINES));
+          if (layout.footer) out.push('', hf(layout.footer));
+          if (p < n - 1) out.push('\f');
+        }
+        return out.join('\n');
+      };
+      const headFoot = which => dialog({ title: which === 'header' ? 'Page Header' : 'Page Footer', w: 340, h: 112, owner: w, build(d) {
+        const t = UI.text(layout[which] || '');
+        d.add(UI.label(which === 'header' ? '&Header text:' : '&Footer text:', t), 10, 12); d.add(t, 10, 30, 236);
+        d.add(h('div', { class: 'txt', style: { width: '236px', whiteSpace: 'normal' }, text: 'Printed on every page. &p = page number, &d = date, &f = file name.' }), 10, 58);
+        d.add(UI.button('OK', { default: true, onClick: () => { if (layout[which] !== t.value) { layout[which] = t.value; dirty = true; title(); } d.close(); } }), 256, 8, 74, 25);
+        d.add(UI.button('Cancel', { cancel: true, onClick: () => d.close() }), 256, 38, 74, 25);
+        d.add(UI.button('&Insert Page #', { onClick: () => { t.value += '&p'; t.focus(); } }), 256, 76, 74, 25);
+      } });
+      const goToPage = () => dialog({ title: 'Go To', w: 220, h: 76, owner: w, build(d) {
+        const n = pageCount(), t = UI.text('1');
+        d.add(UI.label(`&Page number (1-${n}):`, t), 10, 12); d.add(t, 10, 30, 110);
+        d.add(UI.button('OK', { default: true, onClick: () => {
+          const pg = clamp(parseInt(t.value, 10) || 1, 1, n), lines = pageLines().length;
+          d.close();
+          scroller.scrollTop = Math.round((pg - 1) * PAGE_LINES / Math.max(1, lines) * doc.scrollHeight);
+        } }), 136, 8, 74, 25);
+        d.add(UI.button('Cancel', { cancel: true, onClick: () => d.close() }), 136, 38, 74, 25);
+      } });
       const scroller = h('div', { class: 'fill', style: { overflow: 'scroll', background: '#fff' } }, doc);
       const rulerEl = h('div', { style: { flex: 'none', height: '42px', borderBottom: '1px solid #000', background: '#fff', position: 'relative', display: 'none' } });
       const status = h('div', { class: 'status' }, h('div', { text: 'Page 1' }), h('div', { style: { flex: 1, border: 0 } }));
@@ -58,7 +92,7 @@
         const x = n.x || '';
         if (x.trim().startsWith('<')) doc.innerHTML = safeDocumentHTML(x);
         else doc.innerText = x;
-        layout = { margin: clamp(Number(n.writeLayout?.margin) || 14, 0, 192), width: clamp(Number(n.writeLayout?.width) || 560, 240, 1600), tab: clamp(Number(n.writeLayout?.tab) || 4, 1, 32) };
+        layout = { margin: clamp(Number(n.writeLayout?.margin) || 14, 0, 192), width: clamp(Number(n.writeLayout?.width) || 560, 240, 1600), tab: clamp(Number(n.writeLayout?.tab) || 4, 1, 32), header: String(n.writeLayout?.header || ''), footer: String(n.writeLayout?.footer || '') };
         picture = null; stopMoving(); applyLayout();
         path = FS.full(p); dirty = false; title();
         scroller.scrollTop = 0;
@@ -205,9 +239,9 @@
             { label: '&New', action: async () => { if (await confirmLose()) { doc.innerHTML = ''; path = null; picture = null; stopMoving(); layout = { margin: 14, width: 560, tab: 4 }; applyLayout(); dirty = false; title(); } } },
             { label: '&Open...', action: async () => { if (!(await confirmLose())) return; const p = await fileDialog({ owner: w, dir: path ? FS.dirname(path) : null, filters: [['Write Files (*.WRI)', '*.WRI'], ['Text Files (*.TXT)', '*.TXT'], ['All Files (*.*)', '*.*']] }); if (p) load(p); } },
             { label: '&Save', action: save }, { label: 'Save &As...', action: saveAs }, '-',
-            { label: '&Print...', action: () => printDoc('Write', name(), doc.innerText, w) },
+            { label: '&Print...', action: () => printDoc('Write', name(), printText(), w) },
             { label: 'Print Set&up...', action: () => Sys.launch('CONTROL.EXE printers') },
-            { label: 'Repa&ginate...', action: () => msgBox('Repagination complete.', 'Write', { owner: w }) }, '-',
+            { label: 'Repa&ginate...', action: () => { const n = pageCount(); msgBox(`Repagination complete.\n\nThis document has ${n} page${n === 1 ? '' : 's'} (${PAGE_LINES} lines to a page).`, 'Write', { icon: 'info', owner: w }); } }, '-',
             { label: 'E&xit', action: () => w.close() }] },
           { label: '&Edit', items: [
             { label: '&Undo', key: 'Ctrl+Z', action: () => exec('undo') }, '-',
@@ -219,7 +253,7 @@
             { label: '&Move Picture', action: movePicture }, { label: 'Picture &Alignment', items: ['left', 'right', 'none'].map(value => ({ label: value === 'none' ? 'Inline' : value === 'left' ? 'Align left' : 'Align right', action: () => { if (picture && doc.contains(picture)) { picture.style.float = value; dirty = true; } else msgBox('Click a picture first.', 'Write', { owner: w }); } })) }, { label: '&Size Picture...', action: pictureDialog }] },
           { label: 'Fi&nd', items: [
             { label: '&Find...', action: () => findDlg(false) }, { label: '&Repeat Last Find', key: 'F3', action: findNext },
-            { label: 'R&eplace...', action: () => findDlg(true) }, '-', { label: '&Go To Page...', key: 'F4', action: () => msgBox('This document has only one page.', 'Write', { owner: w }) }] },
+            { label: 'R&eplace...', action: () => findDlg(true) }, '-', { label: '&Go To Page...', key: 'F4', action: goToPage }] },
           { label: '&Character', items: [
             { label: '&Regular', key: 'F5', action: () => exec('removeFormat') },
             { label: '&Bold', key: 'Ctrl+B', checked: () => document.queryCommandState('bold'), action: () => exec('bold') },
@@ -243,8 +277,8 @@
               d.add(UI.button('Cancel', { cancel: true, onClick: () => d.close() }), 172, 38, 80, 25);
             } }) }] },
           { label: '&Document', items: [
-            { label: '&Header...', action: () => msgBox('Headers appear only when printing.', 'Write', { owner: w }) },
-            { label: '&Footer...', action: () => msgBox('Footers appear only when printing.', 'Write', { owner: w }) },
+            { label: '&Header...', action: () => headFoot('header') },
+            { label: '&Footer...', action: () => headFoot('footer') },
             { label: '&Ruler On', label2: 'Ruler', checked: () => ruler, action: () => { ruler = !ruler; rulerEl.style.display = ruler ? '' : 'none'; } },
             { label: '&Tabs...', action: () => layoutDialog(true) }, { label: '&Page Layout...', action: () => layoutDialog(false) }] },
           { label: '&Help', items: [{ label: '&Contents', action: () => Sys.launch('WINHELP.EXE write') }, { label: '&Search for Help On...', action: () => Sys.launch('WINHELP.EXE write') }, { label: '&How to Use Help', action: () => Sys.launch('WINHELP.EXE winhelp') }, '-', { label: '&About Write...', action: () => aboutBox('Write', 'write', w) }] }

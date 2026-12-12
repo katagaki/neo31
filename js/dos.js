@@ -379,7 +379,12 @@ DosShell.cmds = {
     if (!this.inWin) { this.out('Bad command or file name'); return; }
     Sys.launch('EXPLORER ' + (s ? FS.full(s, this.cwd) : this.cwd));
   },
-  VOL() { this.out(''); this.out(' Volume in drive C is MS-DOS_6'); this.out(' Volume Serial Number is 1A2B-3C4D'); },
+  VOL() { this.out(''); this.out(volLabel() ? ` Volume in drive C is ${volLabel()}` : ' Volume in drive C has no label'); this.out(' Volume Serial Number is 1A2B-3C4D'); },
+  LABEL(a) {
+    const v = String(a || '').replace(/^C:/i, '').trim();
+    if (!v) { this.VOL(); this.out('Type LABEL followed by a new label of up to 11 characters, such as LABEL SCHALE.'); return; }
+    setVolLabel(v); this.VOL();
+  },
   REM() {},
   EXIT() {
     if (this.inWin) { this.exited = true; this.onExit && this.onExit(); }
@@ -458,7 +463,7 @@ DosShell.cmds = {
     let entries = ls.filter(e => re.test(e.name));
     if (dir !== 'C:\\' && re.test('.')) entries = [{ name: '.', node: now }, { name: '..', node: now }, ...entries];
     const lines = [];
-    if (!bare) { lines.push('', ' Volume in drive C is MS-DOS_6', ' Volume Serial Number is 1A2B-3C4D', ` Directory of ${dir}`, ''); }
+    if (!bare) { lines.push('', ` Volume in drive C is ${volLabel()}`, ' Volume Serial Number is 1A2B-3C4D', ` Directory of ${dir}`, ''); }
     if (!entries.length) { if (!bare) lines.push('File not found'); await this.more(lines); return; }
     let files = 0, bytes = 0;
     if (wide) {
@@ -583,7 +588,7 @@ DosShell.cmds = {
   async TREE(a, s) {
     const root = FS.full(a.find(x => !x.startsWith('/')) || this.cwd, this.cwd);
     if (!FS.isDir(root)) { this.out('Invalid path - ' + root); return; }
-    const lines = ['Directory PATH listing for Volume MS-DOS_6', 'Volume Serial Number is 1A2B-3C4D', root];
+    const lines = [`Directory PATH listing for Volume ${volLabel()}`, 'Volume Serial Number is 1A2B-3C4D', root];
     const walk = (p, prefix) => {
       const dirs = (FS.list(p) || []).filter(e => e.node.t === 'd');
       dirs.forEach((d, i) => {
@@ -608,7 +613,7 @@ DosShell.cmds = {
       ['RD', 'Removes (deletes) a directory.'], ['REN', 'Renames a file or files.'],
       ['SET', 'Displays, sets, or removes MS-DOS environment variables.'], ['TIME', 'Displays or sets the system time.'],
       ['TREE', 'Graphically displays the directory structure of a drive or path.'], ['TYPE', 'Displays the contents of a text file.'],
-      ['VER', 'Displays the MS-DOS version.'], ['VOL', 'Displays a disk volume label and serial number.'],
+      ['VER', 'Displays the MS-DOS version.'], ['VOL', 'Displays a disk volume label and serial number.'], ['LABEL', 'Creates or changes the volume label of a disk.'],
       ['WIN', 'Starts Microsoft Windows.']
     ];
     await this.more(cmds.map(([c, d]) => c.padEnd(9) + d));
@@ -666,7 +671,7 @@ DosShell.cmds = {
   CHKDSK() {
     const total = FS.totalBytes, used = FS.used(), free = FS.free();
     const nfiles = (function count(n) { return n.t === 'f' ? 1 : Object.values(n.c).reduce((a, c) => a + count(c), 0); })(FS.root);
-    [``, `Volume MS-DOS_6     created 03-10-1993 6:00a`, `Volume Serial Number is 1A2B-3C4D`, ``,
+    [``, `Volume ${volLabel().padEnd(11)} created 03-10-1993 6:00a`, `Volume Serial Number is 1A2B-3C4D`, ``,
       `${fmtNum(total).padStart(13)} bytes total disk space`, `${fmtNum(73728).padStart(13)} bytes in 3 hidden files`,
       `${fmtNum(used).padStart(13)} bytes in ${nfiles} user files`, `${fmtNum(free).padStart(13)} bytes available on disk`, ``,
       `${fmtNum(2048).padStart(13)} bytes in each allocation unit`, `${fmtNum(total / 2048).padStart(13)} total allocation units on disk`,

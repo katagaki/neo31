@@ -185,7 +185,17 @@
             { label: '&Date...', key: 'F4', action: gotoDate }] },
           { label: '&Alarm', items: [
             { label: '&Set', key: 'F5', action: toggleAlarm },
-            { label: '&Controls...', action: () => msgBox('Alarms ring at the appointment time while Calendar is running.', 'Alarm Controls', { icon: 'info', owner: w }) }] },
+            { label: '&Controls...', action: () => dialog({ title: 'Alarm Controls', w: 250, h: 92, owner: w, build(d) {
+              const ctl = data.alarmCtl || {}, early = UI.text(String(ctl.early || 0), { maxLength: 2 }), snd = UI.check('&Sound', ctl.sound !== false);
+              d.add(UI.label('&Early Ring (0 - 10):', early), 10, 14); d.add(early, 118, 10, 34);
+              d.add(snd, 10, 44);
+              d.add(UI.button('OK', { default: true, onClick: () => {
+                const v = parseInt(early.value, 10);
+                if (isNaN(v) || v < 0 || v > 10) { msgBox('Early Ring must be between 0 and 10 minutes.', 'Calendar', { icon: 'exclaim', owner: d.win }); return; }
+                data.alarmCtl = { early: v, sound: snd.input.checked }; dirty = true; title(); d.close();
+              } }), 168, 8, 72, 25);
+              d.add(UI.button('Cancel', { cancel: true, onClick: () => d.close() }), 168, 38, 72, 25);
+            } }) }] },
           { label: '&Options', items: [
             { label: '&Mark...', key: 'F6', action: markDlg },
             { label: '&Special Time...', key: 'F7', action: () => dialog({ title: 'Special Time', w: 240, h: 70, owner: w, build(d) {
@@ -207,12 +217,14 @@
       const tick = setInterval(() => {
         const now = Sys.now();
         clockLbl.textContent = timeStr(now);
-        const k = key(now) + ' ' + `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+        // Early Ring sounds the alarm that many minutes ahead of the appointment
+        const ctl = data.alarmCtl || {}, at = new Date(now.getTime() + (ctl.early || 0) * 60000), hm = `${pad(at.getHours())}:${pad(at.getMinutes())}`;
+        const k = key(at) + ' ' + hm;
         if (data.alarms[k] && now.getSeconds() < 2 && !tick.rang?.[k]) {
           (tick.rang ||= {})[k] = 1;
-          Snd.beep(); setTimeout(() => Snd.beep(), 400); setTimeout(() => Snd.beep(), 800);
-          const t = (data.appts[key(now)] || {})[`${pad(now.getHours())}:${pad(now.getMinutes())}`] || '';
-          msgBox(`${timeStr(now)}\n${t}`, 'Please remember...', { icon: 'info', owner: w });
+          if (ctl.sound !== false) { Snd.beep(); setTimeout(() => Snd.beep(), 400); setTimeout(() => Snd.beep(), 800); }
+          const t = (data.appts[key(at)] || {})[hm] || '';
+          msgBox(`${timeStr(at)}\n${t}`, 'Please remember...', { icon: 'info', owner: w });
         }
       }, 1000);
       w.on('closed', () => clearInterval(tick));

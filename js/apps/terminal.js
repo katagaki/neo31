@@ -4,6 +4,7 @@
   Sys.registerApp('terminal', {
     name: 'Terminal', icon: 'terminal', help: 'terminal',
     run(opts) {
+      const MODEM = { prefix: 'ATDT', hangup: '+++ATH', originate: 'ATQ0V1E1S0=0' };
       const st = Object.assign({ phone: '555-0131', baud: 2400, echo: true }, Store.get('term', {}));
       const pre = h('div', { style: { position: 'absolute', left: 0, top: 0 } });
       const scroller = h('div', { class: 'fill', style: { overflow: 'auto', background: 'var(--window)' } }, pre);
@@ -195,10 +196,16 @@
               d.add(UI.button('OK', { default: true, onClick: () => { st.baud = bauds[cb.index]; Store.set('term', st); d.close(); } }), 192, 8, 80, 25);
               d.add(UI.button('Cancel', { cancel: true, onClick: () => d.close() }), 192, 38, 80, 25);
             } }) },
-            { label: '&Modem Commands...', action: () => msgBox('Dial prefix: ATDT\nHangup: +++ATH\nOriginate: ATQ0V1E1S0=0', 'Modem Commands', { owner: w }) }] },
+            { label: '&Modem Commands...', action: () => dialog({ title: 'Modem Commands', w: 300, h: 124, owner: w, build(d) {
+              const m = Object.assign({}, MODEM, st.modem), f = {};
+              [['prefix', '&Dial prefix:'], ['hangup', '&Hangup:'], ['originate', '&Originate:']].forEach(([k, label], i) => { f[k] = UI.text(m[k], { maxLength: 24 }); d.add(UI.label(label, f[k]), 10, 14 + i * 30); d.add(f[k], 84, 10 + i * 30, 120); });
+              d.add(UI.button('OK', { default: true, onClick: () => { st.modem = { prefix: f.prefix.value.trim() || MODEM.prefix, hangup: f.hangup.value.trim() || MODEM.hangup, originate: f.originate.value.trim() || MODEM.originate }; Store.set('term', st); d.close(); } }), 216, 8, 74, 25);
+              d.add(UI.button('Cancel', { cancel: true, onClick: () => d.close() }), 216, 38, 74, 25);
+              d.add(UI.button('De&faults', { onClick: () => { for (const k in f) f[k].value = MODEM[k]; } }), 216, 68, 74, 25);
+            } }) }] },
           { label: '&Phone', items: [
-            { label: '&Dial...', disabled: () => online, action: () => { outln(`ATDT ${st.phone}`); dial(st.phone); } },
-            { label: '&Hangup', disabled: () => !online, action: hangup }] },
+            { label: '&Dial...', disabled: () => online, action: () => { outln(`${(st.modem || MODEM).prefix} ${st.phone}`); dial(st.phone); } },
+            { label: '&Hangup', disabled: () => !online, action: () => { outln((st.modem || MODEM).hangup); hangup(); } }] },
           { label: '&Transfers', items: [{ label: '&Send Text File...', action: () => viewText(true), disabled: () => !online }, { label: '&Receive Text File (capture)...', action: receiveText }, { label: '&View Text File...', action: () => viewText(false) }, '-', { label: 'Send &Binary File...', disabled: () => !online, action: sendBinary }, { label: 'Receive Binary &File...', disabled: () => !online, action: receiveBinary }] },
           { label: '&Help', items: [{ label: '&Contents', action: () => Sys.launch('WINHELP.EXE terminal') }, '-', { label: '&About Terminal...', action: () => aboutBox('Terminal', 'terminal', w) }] }
         ]

@@ -198,6 +198,9 @@ const Persistence = {
   clear() { this.error = null; this.banner?.remove(); this.banner = null; }
 };
 Store.load();
+/* the hard disk's volume label (File Manager > Disk > Label Disk, or LABEL at the prompt) */
+const volLabel = () => Store.get('volLabel', 'MS-DOS_6');
+const setVolLabel = v => Store.set('volLabel', String(v).toUpperCase().replace(/[^A-Z0-9_\-$#&@!%'{}~^ ]/g, '').trim().slice(0, 11));
 window.addEventListener('pagehide', () => { if (!Store.wiped) Store.flush(); });
 
 /* Rich documents keep formatting, but never active content from imported files. */
