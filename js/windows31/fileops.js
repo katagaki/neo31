@@ -20,14 +20,14 @@ const FileOps = {
     const big = size >= 32;
     if (node && node.t === 'd') {
       const special = { DESKTOP: 'fdesk', DOCUMENTS: 'fdocs', DOWNLOADS: 'fdown', PICTURES: 'fpics', MUSIC: 'fmusic' }[name];
-      return big ? (special || 'folder') : 's_folder';
+      return special || (big ? 'folder' : 's_folder');
     }
     const e = FS.ext(name);
-    if (node && node.a) { const app = Sys.apps[node.a]; return big ? (app && app.icon) || 'app' : 's_exe'; }
+    if (node && node.a) { const app = Sys.apps[node.a]; return (app && app.icon) || (big ? 'app' : 's_exe'); }
     if (['EXE', 'COM', 'BAT', 'PIF'].includes(e)) return big ? 'app' : 's_exe';
     const bigMap = { HTM: 'edge', HTML: 'edge', TXT: 'notepad', INI: 'notepad', LOG: 'notepad', WRI: 'wri', BMP: 'bmp', PCX: 'bmp', PNG: 'bmp', JPG: 'bmp', JPEG: 'bmp', GIF: 'bmp', WEBP: 'bmp', DOC: 'winword', XLS: 'excel', CSV: 'excel', PPT: 'powerpoint', WAV: 'wav', MID: 'mplayer', HLP: 'help', CRD: 'cardfile', CAL: 'calendar', TRM: 'terminal' };
-    if (big) return bigMap[e] || 'doc';
-    return Sys.association(name) ? 's_doc' : 's_file';
+    if (bigMap[e]) return bigMap[e];
+    return big ? 'doc' : Sys.association(name) ? 's_doc' : 's_file';
   },
 
   open(path) {

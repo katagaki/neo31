@@ -196,20 +196,19 @@ function flagGrid(W, H) {
   return g;
 }
 
-/* Office apps: a page with the app's content and a coloured letter tile in front,
-   as on the modern Office icons */
-const OFFICE_LETTERS = {
-  W: ['W...W', 'W...W', 'W.W.W', 'W.W.W', 'WW.WW', 'W...W'],
-  X: ['W...W', '.W.W.', '..W..', '..W..', '.W.W.', 'W...W'],
-  P: ['WWWW.', 'W...W', 'W...W', 'WWWW.', 'W....', 'W....']
+/* Office apps, as their 1993 icons were: the program's document with a big outlined initial in front */
+const OFFICE_BIG = {
+  W: ['NNN.....NNN.....NNN', 'NNN.....NNN.....NNN', '.NNN...NNNNN...NNN.', '.NNN...NNNNN...NNN.', '.NNN...NNNNN...NNN.', '..NNN.NNN.NNN.NNN..', '..NNN.NNN.NNN.NNN..', '..NNN.NNN.NNN.NNN..', '...NNNNN...NNNNN...', '...NNNNN...NNNNN...', '...NNNNN...NNNNN...', '....NNN.....NNN....', '....NNN.....NNN....'],
+  X: ['NNN.........NNN', 'NNNN.......NNNN', '.NNNN.....NNNN.', '..NNNN...NNNN..', '...NNNN.NNNN...', '....NNNNNNN....', '.....NNNNN.....', '....NNNNNNN....', '...NNNN.NNNN...', '..NNNN...NNNN..', '.NNNN.....NNNN.', 'NNNN.......NNNN', 'NNN.........NNN'],
+  P: ['NNNNNNNN...', 'NNNNNNNNNN.', 'NNN....NNNN', 'NNN.....NNN', 'NNN.....NNN', 'NNN....NNNN', 'NNNNNNNNNN.', 'NNNNNNNN...', 'NNN........', 'NNN........', 'NNN........', 'NNN........', 'NNN........']
 };
-function officeIcon(g, dark, light, letter, content) {
-  g.b(12, 3, 18, 26, 'W');
-  if (content === 'lines') for (let y = 8; y < 26; y += 3) g.l(19, y, 27, y, light);
-  if (content === 'grid') { for (let y = 7; y < 27; y += 4) g.l(19, y, 27, y, dark); for (let x = 19; x < 28; x += 4) g.l(x, 7, x, 27, dark); }
-  if (content === 'slide') { g.o(18, 8, 10, 8, dark); g.f(19, 9, 8, 6, light); g.l(18, 20, 27, 20, dark); g.l(18, 23, 25, 23, dark); }
-  g.f(2, 8, 17, 17, dark); g.o(2, 8, 17, 17, 'K');
-  letter.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === 'W') g.f(5 + x * 2, 10 + y * 2, 2, 2, 'W'); }));
+/* a letter with a black outline and a lit top-left edge */
+function officeLetter(g, x, y, rows, fill, lit) {
+  const s = new PixGrid(g.w, g.h);
+  s.m(x, y, rows, { N: fill });
+  for (let j = 0; j < s.h; j++) for (let i = 0; i < s.w; i++) if (s.get(i, j) && !(i && s.get(i - 1, j)) && !(j && s.get(i, j - 1))) s.p(i, j, lit);
+  s.outline();
+  s.d.forEach((c, i) => { if (c) g.d[i] = c; });
 }
 const ICON_DEFS = {
   progman: g => {
@@ -286,14 +285,27 @@ const ICON_DEFS = {
       '..KKK.............',
       '..K...............']);
   },
-  winword: g => officeIcon(g, 'N', 'B', OFFICE_LETTERS.W, 'lines'),
-  excel: g => officeIcon(g, 'g', 'L', OFFICE_LETTERS.X, 'grid'),
-  powerpoint: g => officeIcon(g, 'r', 'R', OFFICE_LETTERS.P, 'slide'),
+  winword: g => { pageIcon(g, 10, 1, 21, 30, 'G'); officeLetter(g, 1, 11, OFFICE_BIG.W, 'B', 'C'); },
+  excel: g => {
+    g.b(10, 2, 21, 28, 'W'); g.f(11, 3, 19, 4, 'S'); g.f(11, 3, 4, 26, 'S');
+    for (let y = 7; y < 29; y += 4) g.l(11, y, 29, y, 'G'); for (let x = 15; x < 30; x += 5) g.l(x, 3, x, 28, 'G');
+    g.l(31, 4, 31, 30, 'G'); g.l(12, 30, 31, 30, 'G');
+    officeLetter(g, 1, 12, OFFICE_BIG.X, 'g', 'L');
+  },
+  powerpoint: g => {
+    g.b(8, 2, 23, 18, 'W'); g.f(9, 3, 21, 3, 'N'); g.l(11, 4, 20, 4, 'W');
+    g.l(18, 17, 28, 17, 'K'); g.b(19, 12, 3, 6, 'B'); g.b(22, 9, 3, 9, 'Y'); g.b(25, 11, 3, 7, 'L');
+    g.l(31, 4, 31, 20, 'G'); g.l(10, 20, 31, 20, 'G');
+    officeLetter(g, 2, 15, OFFICE_BIG.P, 'R', 'Y');
+  },
   photos: g => {
-    g.b(2, 5, 28, 23, 'N'); g.o(3, 6, 26, 21, 'B');
-    g.f(4, 7, 24, 19, 'C');
-    g.ell ? g.ell(19, 9, 6, 6, 'Y', 'Y') : g.f(20, 9, 5, 5, 'Y');
-    for (let x = 4; x < 28; x++) { const hgt = Math.max(Math.round(10 - Math.abs(x - 11) * 1.2), Math.round(7 - Math.abs(x - 22) * 0.9), 2); g.f(x, 26 - hgt, 1, hgt, x < 17 ? 'g' : 'L'); }
+    // a landscape in a wooden frame
+    g.b(1, 3, 30, 26, 'y'); g.l(2, 4, 29, 4, 'Y'); g.l(2, 4, 2, 27, 'Y'); g.l(3, 5, 28, 5, 'Y'); g.l(3, 5, 3, 26, 'Y');
+    g.b(5, 7, 22, 18, 'C'); g.l(6, 8, 25, 8, 'W');
+    g.disc(21, 12, 2.5, 'Y');
+    for (let x = 6; x < 26; x++) { const hgt = Math.max(Math.round(9 - Math.abs(x - 12) * 1.1), Math.round(6 - Math.abs(x - 21) * 0.9), 2); g.f(x, 24 - hgt, 1, hgt, x < 13 ? 'g' : x < 17 ? 'c' : 'g'); }
+    g.l(10, 16, 12, 14, 'W'); g.l(12, 14, 14, 16, 'W'); g.f(6, 22, 20, 2, 'L');
+    g.l(31, 5, 31, 29, 'G'); g.l(3, 29, 31, 29, 'G');
   },
   pbrush: g => {
     g.ell(1, 9, 25, 21, 'S', 'K');
@@ -358,30 +370,12 @@ const ICON_DEFS = {
     for (let r = 0; r < 2; r++) for (let c = 0; c < 4; c++) g.f(19 + c * 3, 24 + r * 3, 2, 1, 'W');
   },
   soundrec: g => {
-    g.m(10, 1, [
-      '...KKKKKK...',
-      '..KGSGSGSK..',
-      '.KSGSGSGSGK.',
-      '.KGSGSGSGSK.',
-      '.KSGSGSGSGK.',
-      '.KGSGSGSGSK.',
-      '.KSGSGSGSGK.',
-      '.KGSGSGSGSK.',
-      '.KSGSGSGSGK.',
-      '.KGSGSGSGSK.',
-      '.KSGSGSGSGK.',
-      '..KGSGSGSK..',
-      '...KKKKKK...']);
-    g.m(6, 8, [
-      'K..................K',
-      'K..................K',
-      'K..................K',
-      'K..................K',
-      '.K................K.',
-      '..K..............K..',
-      '...KK..........KK...',
-      '.....KKKKKKKKKK.....']);
-    g.f(15, 16, 2, 10, 'K'); g.bev(9, 26, 14, 5, 'S');
+    for (const r of [8.5, 9.5]) for (let a = 0; a <= 180; a += 3) { const t = a * Math.PI / 180; g.p(15.5 + r * Math.cos(t), 12 + r * Math.sin(t), 'K'); }
+    g.f(6, 9, 2, 4, 'K'); g.f(24, 9, 2, 4, 'K');
+    g.ell(10, 0, 12, 18, 'S', 'K');
+    for (let y = 2; y < 12; y++) for (let x = 11; x < 21; x++) if (g.get(x, y) === 'S' && (x + y) % 2) g.p(x, y, 'G');
+    g.l(12, 3, 12, 9, 'W'); g.f(10, 12, 12, 2, 'K'); g.l(11, 14, 20, 14, 'G');
+    g.f(15, 21, 2, 5, 'K'); g.bev(7, 25, 18, 6, 'S'); g.f(22, 27, 1, 2, 'R');
   },
   mplayer: g => {
     g.b(2, 5, 28, 22, 'K');
@@ -713,13 +707,13 @@ function iconURL(name) {
   if (!_iconCache[name]) _iconCache[name] = iconCanvas(ICON_DEFS[name] ? name : 'app').toDataURL();
   return _iconCache[name];
 }
-/* 16x16 version of a 32x32 icon: each 2x2 block becomes its majority colour.
-   Keep single-pixel marks too: they carry thin strokes and highlights in the
-   original pixel art, and dropping them made small toolbar icons look broken. */
+/* 16x16 version of a 32x32 icon: hand-drawn in ICON16 where there is one, otherwise
+   each 2x2 block becomes its majority colour. */
 const _smallCache = {};
 function iconURLSmall(name) {
   if (_smallCache[name]) return _smallCache[name];
-  const def = ICON_DEFS[name] || ICON_DEFS.app;
+  if (ICON16[name] || !ICON_DEFS[name]) { const s = new PixGrid(16, 16); (ICON16[name] || ICON16.app)(s); return (_smallCache[name] = s.canvas().toDataURL()); }
+  const def = ICON_DEFS[name];
   const g = new PixGrid(32, 32); def(g);
   const o = new PixGrid(16, 16);
   for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) {
@@ -1014,6 +1008,17 @@ const FOLDER_BIG = g => {
     'KYWWWWWWWWWWWWWWWWWWWWWWWWWWYK']);
   g.b(1, 10, 30, 18, 'Y'); g.l(2, 11, 29, 11, 'W'); g.l(2, 11, 2, 26, 'W'); g.l(29, 12, 29, 26, 'y'); g.l(3, 26, 29, 26, 'y');
 };
+/* weather pieces are drawn on their own layer and outlined, so they can overlap */
+const wxLayer = (g, fn) => { const s = new PixGrid(g.w, g.h); fn(s); s.outline(); s.d.forEach((c, i) => { if (c) g.d[i] = c; }); };
+const wxSun = (g, cx, cy, r) => wxLayer(g, s => {
+  s.disc(cx, cy, r, 'Y');
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; s.l(cx + Math.cos(a) * (r + 1.5), cy + Math.sin(a) * (r + 1.5), cx + Math.cos(a) * (r + 4), cy + Math.sin(a) * (r + 4), 'Y'); }
+  s.l(cx - r * .55, cy - r * .2, cx - r * .2, cy - r * .55, 'W');
+});
+const wxCloud = (g, x, y, fill) => wxLayer(g, s => {
+  s.disc(x + 6, y + 6, 5, fill); s.disc(x + 12, y + 4, 6, fill); s.disc(x, y + 8, 4, fill); s.f(x, y + 8, 18, 5, fill);
+  s.l(x, y + 11, x + 15, y + 11, fill === 'W' ? 'S' : 'G');
+});
 Object.assign(ICON_DEFS, {
   winlogo: g => { g.d = winLogoGrid(32).d; },
   thispc: g => { g.bev(3, 3, 26, 19, 'S'); g.b(5, 5, 22, 14, 'c'); g.f(7, 7, 8, 2, 'C'); g.b(11, 22, 10, 3, 'G'); g.bev(6, 25, 20, 4, 'S'); },
@@ -1033,7 +1038,15 @@ Object.assign(ICON_DEFS, {
   fdown: g => { FOLDER_BIG(g); g.m(11, 12, ['...KKKK...', '...KBBK...', '...KBBK...', '...KBBK...', 'KKKKBBKKKK', '.KBBBBBBK.', '..KBBBBK..', '...KBBK...', '....KK....']); g.l(9, 23, 22, 23, 'N'); },
   fmusic: g => { FOLDER_BIG(g); g.m(11, 12, ['....KKKKKKK', '....KNNNNNK', '....KNKKKNK', '....KNK.KNK', '....KNK.KNK', '.KKKKNK.KNK', 'KNNNNNKKKNK', 'KNNNNNKKNNK', '.KKKKK..KK.']); },
   fdesk: g => { FOLDER_BIG(g); g.b(10, 13, 15, 11, 'N'); g.f(11, 14, 13, 6, 'c'); g.f(11, 21, 13, 2, 'S'); },
-  explorer: g => { FOLDER_BIG(g); g.f(2, 16, 28, 4, 'B'); g.l(2, 16, 29, 16, 'N'); g.l(2, 19, 29, 19, 'N'); },
+  explorer: g => {
+    // a folder under a magnifying glass
+    g.m(0, 3, ['.KKKKKKK................', 'KYYYYYYYK...............', 'KYYYYYYYYKKKKKKKKKKKKKK.', 'KYWWWWWWWWWWWWWWWWWWWWYK']);
+    g.b(0, 7, 24, 16, 'Y'); g.l(1, 8, 22, 8, 'W'); g.l(1, 8, 1, 21, 'W'); g.l(22, 9, 22, 21, 'y'); g.l(2, 21, 22, 21, 'y');
+    for (const [dx, dy] of [[0, 0], [1, 0], [0, 1], [1, 1], [-1, 1], [1, -1]]) g.l(23 + dx, 23 + dy, 29 + dx, 29 + dy, 'K');
+    g.l(24, 24, 29, 29, 'y');
+    g.disc(18, 17, 8, 'K'); g.disc(18, 17, 6.5, 'S'); g.disc(18, 17, 5.5, 'K'); g.disc(18, 17, 4.5, 'C');
+    g.l(15, 15, 17, 13, 'W'); g.p(15, 16, 'W');
+  },
   settings: g => {
     // gear: body + 8 teeth filled grey, then a 1px black outline traced around the shape
     const sh = new PixGrid(32, 32);
@@ -1051,6 +1064,7 @@ Object.assign(ICON_DEFS, {
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => sh.get(x + dx, y + dy))) g.p(x, y, 'K');
     }
     for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (g.get(x, y) === 'S' && (!sh.get(x - 1, y - 1) || !sh.get(x - 2, y - 2)) && x + y < 31) g.p(x, y, 'W');
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) if (g.get(x, y) === 'S' && (!sh.get(x + 1, y + 1) || !sh.get(x + 2, y + 2)) && x + y > 31) g.p(x, y, 'G');
   },
   taskmgr: g => { g.b(1, 3, 30, 26, 'W'); g.f(2, 4, 28, 4, 'N'); g.f(2, 4, 4, 4, 'S'); g.l(2, 8, 29, 8, 'K'); g.f(3, 10, 26, 17, 'K');
     for (let x = 3; x < 29; x += 5) g.l(x, 10, x, 26, 'g'); for (let y = 10; y < 27; y += 4) g.l(3, y, 28, y, 'g');
@@ -1063,9 +1077,12 @@ Object.assign(ICON_DEFS, {
     g.outline();
     g.l(11, 7, 13, 5, 'W'); g.l(11, 8, 11, 9, 'W'); g.l(7, 26, 10, 23, 'C');
   },
-  weather: g => { g.disc(11.5, 11.5, 7, 'Y'); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; g.l(11.5 + Math.cos(a) * 8.5, 11.5 + Math.sin(a) * 8.5, 11.5 + Math.cos(a) * 10.5, 11.5 + Math.sin(a) * 10.5, 'Y'); }
-    g.disc(17, 21, 5, 'W'); g.disc(23, 19, 6, 'W'); g.disc(11, 23, 4, 'W'); g.f(11, 23, 18, 5, 'W');
-    g.ring(17, 21, 5, 'S'); g.outline(); },
+  weather: g => { wxSun(g, 11.5, 11.5, 7); wxCloud(g, 11, 15, 'W'); },
+  wxSunny: g => wxSun(g, 15.5, 15.5, 8),
+  wxNight: g => wxLayer(g, s => { s.disc(15.5, 15.5, 10, 'Y'); s.disc(20.5, 12, 9, null); [[24, 6], [27, 14], [21, 22]].forEach(([x, y]) => { s.p(x, y, 'W'); s.p(x - 1, y, 'W'); s.p(x + 1, y, 'W'); s.p(x, y - 1, 'W'); s.p(x, y + 1, 'W'); }); }),
+  wxPartly: g => ICON_DEFS.weather(g),
+  wxCloudy: g => { wxCloud(g, 4, 5, 'S'); wxCloud(g, 11, 13, 'W'); },
+  wxRain: g => { wxCloud(g, 8, 4, 'S'); for (const x of [10, 15, 20, 25]) { g.l(x, 20, x - 3, 26, 'B'); g.l(x + 1, 20, x - 2, 26, 'B'); } },
   store: g => { g.b(4, 9, 24, 20, 'W'); g.l(10, 9, 12, 3, 'K'); g.l(22, 9, 20, 3, 'K'); g.l(12, 3, 20, 3, 'K'); const n = winLogoGrid(16); for (let y = 0; y < 16; y++) for (let x = 0; x < 16; x++) { const c = n.get(x, y); if (c) g.p(8 + x, 11 + y, c); } },
   lock: g => { g.ring(15.5, 11, 6, 'K'); g.ring(15.5, 11, 5, 'K'); g.bev(7, 13, 18, 15, 'Y'); g.f(15, 18, 2, 5, 'K'); },
   globe: g => {
@@ -1075,18 +1092,7 @@ Object.assign(ICON_DEFS, {
     g.ring(15.5, 15.5, 13, 'K'); g.l(8, 6, 11, 4, 'C'); g.l(6, 9, 7, 8, 'C');
   },
   /* the Edge "e": a thick blue ring with a crossbar, open at the lower right */
-  edge: g => {
-    const cx = 15.5, cy = 16, on = (x, y) => {
-      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy);
-      if (r > 13.5) return false;
-      if (dx > 0 && dy > 2 && Math.atan2(dy, dx) < .75) return false;
-      return r >= 7 || (dy >= -3 && dy <= 0);
-    };
-    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
-      if (on(x, y)) g.p(x, y, x + y < 20 && !on(x - 1, y - 1) ? 'C' : 'B');
-      else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) g.p(x, y, 'K');
-    }
-  },
+  edge: g => edgeShape(g, 32),
   runbox: g => { g.b(2, 6, 28, 20, 'S'); g.f(3, 7, 26, 3, 'N'); g.b(5, 14, 22, 6, 'W'); g.f(7, 16, 1, 2, 'K'); },
 
   /* 16x16 glyphs */
@@ -1124,3 +1130,142 @@ Object.assign(ICON_DEFS, {
   s_globe: g => { g.disc(7.5, 7.5, 6.6, 'B'); g.m(3, 3, ['..gg.....', '.gggg..g.', '.ggg..gg.', '..g..ggg.', '.....gg..', '......g..', '...g.....', '..ggg....', '...g.....']); g.ring(7.5, 7.5, 6.6, 'K'); },
   s_music: g => { g.b(2, 1, 12, 14, 'W'); g.m(4, 4, ['..NNNNNN', '..N....N', '..N....N', '..N....N', 'NNN..NNN', 'NNN..NNN']); }
 });
+
+/* ======================= HAND-DRAWN 16x16 ICONS ======================= */
+const CLOUD16 = ['...KKK....', '..KWWWKK..', '.KWWWWWWK.', 'KWWWWWWWWK', 'KWWWWWWWWK', '.KKKKKKKK.'];
+const sun16 = (g, cx, cy, r) => {
+  const s = new PixGrid(16, 16);
+  s.disc(cx, cy, r, 'Y');
+  for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; s.p(cx + Math.cos(a) * (r + 2), cy + Math.sin(a) * (r + 2), 'Y'); }
+  s.outline();
+  s.d.forEach((c, i) => { if (c) g.d[i] = c; });
+};
+const office16 = (g, fill, ch) => {
+  g.b(6, 0, 10, 16, 'W'); for (let y = 3; y < 14; y += 2) g.l(8, y, 13, y, 'S');
+  const s = new PixGrid(16, 16); s.t(ch === 'P' ? 2 : 1, 3, ch, fill, 2); s.outline(); s.d.forEach((c, i) => { if (c) g.d[i] = c; });
+};
+const disk16 = (g, body, ink) => { g.b(2, 1, 12, 14, body); g.b(5, 1, 6, 4, 'S'); g.f(8, 2, 1, 2, ink); g.b(4, 8, 8, 7, 'W'); g.l(6, 10, 9, 10, ink); g.l(6, 12, 9, 12, ink); };
+const console16 = (g, ink) => { g.b(0, 1, 16, 14, 'K'); g.f(1, 2, 14, 2, 'N'); g.f(1, 2, 2, 2, 'S'); g.t(2, 6, 'C:', ink); g.f(9, 11, 4, 1, ink); };
+const balloon16 = g => { g.ell(1, 0, 14, 12, 'W', 'K'); g.m(2, 10, ['..KW', '.KWK', 'KKK.', 'K...']); };
+const edgeShape = (g, S) => {
+  const k = S / 32, cx = 15.5 * k, cy = 16 * k, on = (x, y) => {
+    const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy);
+    if (r > 13.5 * k) return false;
+    if (dx > 0 && dy > 2 * k && Math.atan2(dy, dx) < .75) return false;
+    return r >= 7 * k || (dy >= -3 * k && dy <= 0);
+  };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    if (on(x, y)) g.p(x, y, x + y < 20 * k && !on(x - 1, y - 1) ? 'C' : S > 16 && x + y > 36 * k && !(on(x + 1, y + 1) && on(x + 2, y + 2)) ? 'N' : 'B');
+    else if (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1)) g.p(x, y, 'K');
+  }
+};
+const ICON16 = {
+  progman: g => {
+    g.b(0, 1, 16, 14, 'W'); g.f(1, 2, 14, 2, 'N'); g.f(1, 2, 2, 2, 'S'); g.l(1, 4, 14, 4, 'K');
+    [[2, 'B'], [6, 'R'], [10, 'g']].forEach(([x, c]) => g.f(x, 6, 3, 3, c)); [[2, 'Y'], [6, 'c'], [10, 'M']].forEach(([x, c]) => g.f(x, 10, 3, 3, c));
+  },
+  group: g => ICON16.progman(g),
+  app: g => { g.b(0, 2, 16, 12, 'W'); g.f(1, 3, 14, 2, 'N'); g.f(1, 3, 2, 2, 'S'); g.l(1, 5, 14, 5, 'K'); },
+  winfile: g => {
+    g.b(5, 0, 10, 16, 'S'); g.l(6, 1, 13, 1, 'W'); g.l(6, 8, 13, 8, 'K'); g.l(6, 9, 13, 9, 'W'); g.f(9, 4, 3, 1, 'K'); g.f(9, 12, 3, 1, 'K');
+    g.m(0, 8, ['.KKK...', 'KYYYKKK', 'KYWWWYK', 'KYYYYyK', 'KYYYYyK', 'KKKKKKK']);
+  },
+  control: g => { g.b(2, 0, 11, 9, 'S'); g.f(4, 2, 7, 5, 'c'); g.l(5, 3, 7, 3, 'C'); g.f(6, 9, 3, 2, 'G'); g.b(0, 11, 13, 4, 'S'); g.l(2, 13, 10, 13, 'K'); g.b(14, 10, 2, 5, 'W'); },
+  printman: g => { g.b(4, 0, 8, 6, 'W'); g.l(6, 2, 9, 2, 'K'); g.b(1, 5, 14, 6, 'S'); g.l(2, 6, 13, 6, 'W'); g.p(12, 8, 'L'); g.b(3, 10, 10, 5, 'W'); g.l(5, 12, 10, 12, 'K'); },
+  cpPrinters: g => ICON16.printman(g),
+  clipbrd: g => { g.b(2, 1, 12, 15, 'y'); g.b(4, 4, 8, 10, 'W'); for (const y of [6, 8, 10]) g.l(6, y, 9, y, 'K'); g.b(5, 0, 6, 3, 'S'); },
+  dos: g => console16(g, 'W'),
+  cmd: g => console16(g, 'S'),
+  setup: g => disk16(g, 'N', 'N'),
+  floppy: g => disk16(g, 'G', 'K'),
+  notepad: g => { g.b(3, 2, 11, 14, 'W'); g.f(4, 3, 9, 2, 'C'); for (const x of [5, 8, 11]) g.f(x, 1, 1, 2, 'K'); for (const y of [7, 9, 11, 13]) g.l(5, y, 11, y, 'B'); },
+  write: g => { smallPage(g, true); g.l(15, 3, 10, 8, 'K'); g.l(14, 2, 9, 7, 'N'); g.l(13, 2, 9, 6, 'K'); g.p(8, 8, 'K'); },
+  wri: g => ICON16.write(g),
+  doc: g => smallPage(g, true),
+  pifedit: g => smallPage(g, false),
+  winword: g => office16(g, 'B', 'W'),
+  excel: g => office16(g, 'g', 'X'),
+  powerpoint: g => office16(g, 'R', 'P'),
+  photos: g => { ICON_DEFS.s_pics(g); g.o(1, 2, 14, 12, 'N'); },
+  bmp: g => ICON_DEFS.s_pics(g),
+  pbrush: g => {
+    g.ell(0, 5, 14, 11, 'S', 'K');
+    g.f(2, 9, 2, 2, 'R'); g.f(5, 7, 2, 2, 'g'); g.f(9, 8, 2, 2, 'B'); g.f(4, 12, 2, 2, 'Y'); g.f(8, 12, 2, 2, 'W');
+    g.l(15, 1, 10, 6, 'K'); g.l(14, 0, 9, 5, 'K'); g.l(14, 1, 10, 5, 'r'); g.f(8, 6, 2, 2, 'K');
+  },
+  calc: g => {
+    g.b(3, 0, 10, 16, 'S'); g.b(5, 2, 6, 3, 'W');
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) g.f(5 + c * 2, 6 + r * 2 + (r > 0 ? 1 : 0), 2, 1, c === 2 ? 'R' : 'W');
+    for (let r = 0; r < 4; r++) { g.p(6, 6 + r * 2 + (r > 0 ? 1 : 0), 'S'); g.p(8, 6 + r * 2 + (r > 0 ? 1 : 0), 'S'); }
+  },
+  clock: g => {
+    g.disc(7.5, 7.5, 7.5, 'K'); g.disc(7.5, 7.5, 6, 'W');
+    for (const [x, y] of [[7, 2], [13, 7], [7, 13], [2, 7]]) g.p(x, y, 'N');
+    g.l(7, 7, 7, 4, 'K'); g.l(8, 7, 8, 4, 'K'); g.l(8, 8, 11, 8, 'K'); g.p(7, 8, 'K');
+  },
+  calendar: g => { g.b(1, 2, 14, 13, 'W'); g.f(2, 3, 12, 3, 'R'); g.f(4, 1, 1, 3, 'K'); g.f(11, 1, 1, 3, 'K'); for (const y of [8, 10, 12]) for (let x = 3; x < 13; x += 2) g.p(x, y, y === 10 && x === 9 ? 'R' : 'K'); },
+  cardfile: g => { g.b(5, 1, 11, 8, 'W'); g.b(3, 4, 11, 8, 'W'); g.b(0, 7, 12, 9, 'W'); g.l(1, 10, 10, 10, 'R'); g.l(2, 12, 9, 12, 'B'); g.l(2, 14, 7, 14, 'B'); },
+  charmap: g => {
+    g.b(0, 0, 16, 16, 'W'); g.l(8, 0, 8, 15, 'K'); g.l(0, 8, 15, 8, 'K'); g.f(9, 9, 6, 6, 'N');
+    g.m(2, 2, ['.KK.', 'K..K', 'KKKK', 'K..K', 'K..K']); g.m(10, 2, ['.KK.', 'K..K', 'K..K', '.KK.', 'KKKK']);
+    g.m(2, 10, ['.KKK', 'K...', 'KKK.', 'K...', '.KKK']); g.m(10, 10, ['W..W', 'W..W', '.WW.', 'W..W', 'W..W']);
+  },
+  terminal: g => {
+    g.b(1, 0, 12, 10, 'S'); g.f(3, 2, 8, 6, 'K'); g.l(4, 3, 8, 3, 'L'); g.l(4, 5, 6, 5, 'L'); g.f(5, 10, 4, 1, 'K');
+    g.b(7, 11, 9, 5, 'S'); for (const x of [9, 11, 13]) g.p(x, 13, 'W');
+  },
+  soundrec: g => g.m(4, 1, ['..KKK..', '.KSGSK.', '.KGSGK.', '.KSGSK.', '.KGSGK.', '.KSGSK.', 'K.KKK.K', 'K.....K', '.K...K.', '..KKK..', '...K...', '...K...', '.KKKKK.', '.KSSSK.', '.KKKKK.']),
+  mplayer: g => {
+    g.b(1, 2, 14, 12, 'K'); for (const x of [2, 5, 8, 11]) { g.f(x, 3, 2, 1, 'W'); g.f(x, 12, 2, 1, 'W'); }
+    g.f(2, 5, 12, 6, 'c'); g.m(5, 5, ['..YYYY', '..Y..Y', '..Y..Y', '.YY.YY', 'YYY.YY', '.Y....']);
+  },
+  sol: g => {
+    g.b(0, 2, 8, 13, 'B'); for (let y = 4; y < 13; y += 2) g.l(2, y, 4, y, 'N');
+    g.b(5, 1, 10, 14, 'W'); g.m(6, 2, ['.R.', 'R.R', 'RRR', 'R.R']); g.m(8, 7, ['.R.R.', 'RRRRR', 'RRRRR', '.RRR.', '..R..']);
+  },
+  winmine: g => {
+    g.l(7, 1, 7, 14, 'K'); g.l(8, 1, 8, 14, 'K'); g.l(1, 7, 14, 7, 'K'); g.l(1, 8, 14, 8, 'K'); g.l(3, 3, 12, 12, 'K'); g.l(12, 3, 3, 12, 'K');
+    g.disc(7.5, 7.5, 4.5, 'K'); g.f(6, 6, 2, 2, 'W');
+  },
+  help: g => { g.b(2, 1, 12, 14, 'Y'); g.f(3, 2, 2, 12, 'y'); g.l(5, 2, 5, 13, 'K'); g.t(8, 4, '?', 'K'); },
+  taskman: g => { g.b(0, 1, 11, 9, 'W'); g.f(1, 2, 9, 2, 'G'); g.b(4, 6, 12, 9, 'W'); g.f(5, 7, 10, 2, 'N'); g.l(6, 11, 13, 11, 'G'); g.l(6, 13, 11, 13, 'G'); },
+  wav: g => { g.b(1, 2, 14, 12, 'K'); const p = [[2, 8], [4, 5], [6, 11], [8, 4], [10, 10], [12, 7], [13, 8]]; for (let i = 1; i < p.length; i++) g.l(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], 'L'); },
+  explorer: g => { g.m(0, 1, ['.KKKK.......', 'KYYYYKKKKKK.', 'KYWWWWWWWWYK', 'KYYYYYYYYYyK', 'KYYYYYYYYYyK', 'KYYYYYYYYYyK', 'KYYYYYYYYYyK', 'KYyyyyyyyyyK', 'KKKKKKKKKKKK']); g.disc(9.5, 8.5, 4, 'K'); g.disc(9.5, 8.5, 2.6, 'C'); g.p(8, 7, 'W'); g.l(12, 11, 15, 14, 'K'); g.l(13, 11, 15, 13, 'K'); g.l(12, 12, 14, 14, 'K'); },
+  folder: g => ICON_DEFS.s_folder(g),
+  fdocs: g => { ICON_DEFS.s_folder(g); g.b(6, 6, 6, 7, 'W'); g.l(8, 8, 9, 8, 'K'); g.l(8, 10, 9, 10, 'K'); },
+  fpics: g => { ICON_DEFS.s_folder(g); g.b(5, 6, 8, 6, 'C'); g.l(6, 10, 11, 10, 'g'); g.p(8, 9, 'g'); g.p(10, 8, 'Y'); },
+  fdown: g => { ICON_DEFS.s_folder(g); g.f(7, 6, 2, 3, 'B'); g.l(5, 9, 10, 9, 'B'); g.l(6, 10, 9, 10, 'B'); g.l(7, 11, 8, 11, 'B'); },
+  fmusic: g => { ICON_DEFS.s_folder(g); g.m(6, 6, ['.NNNN', '.N..N', '.N..N', 'NN.NN', 'NN.NN']); },
+  fdesk: g => { ICON_DEFS.s_folder(g); g.b(5, 6, 8, 6, 'N'); g.f(6, 7, 6, 3, 'c'); },
+  winlogo: g => ICON_DEFS.s_winlogo(g),
+  thispc: g => ICON_DEFS.s_thispc(g),
+  recycle: g => ICON_DEFS.s_recycle(g),
+  recyclefull: g => { ICON_DEFS.s_recycle(g); g.m(5, 0, ['.WWW..', 'WKKKW.', 'KWYWK.']); },
+  globe: g => ICON_DEFS.s_globe(g),
+  settings: g => { ICON_DEFS.s_gear(g); g.d = g.d.map(c => c === 'W' ? 'S' : c); },
+  taskmgr: g => {
+    g.b(0, 1, 16, 14, 'K'); g.f(1, 2, 14, 2, 'N'); g.f(1, 2, 2, 2, 'S');
+    const p = [[1, 11], [4, 9], [6, 12], [8, 6], [10, 9], [12, 5], [14, 8]]; for (let i = 1; i < p.length; i++) g.l(p[i - 1][0], p[i - 1][1], p[i][0], p[i][1], 'L');
+  },
+  user: g => { g.disc(7.5, 4.5, 3, 'S'); g.disc(7.5, 15.5, 6, 'B'); g.outline(); g.p(6, 3, 'W'); },
+  weather: g => { sun16(g, 5, 5, 3); g.m(5, 9, CLOUD16); },
+  wxSunny: g => sun16(g, 7.5, 7.5, 3.5),
+  wxNight: g => g.m(2, 1, ['....KKKK....', '..KKYYK.....', '.KYYYK......', '.KYYK.......', 'KYYYK.......', 'KYYYK.......', 'KYYYK.......', 'KYYYYK....K.', '.KYYYYKKKKYK', '.KYYYYYYYYK.', '..KKYYYYKK..', '....KKKK....']),
+  wxPartly: g => ICON16.weather(g),
+  wxCloudy: g => { g.m(0, 3, CLOUD16, { W: 'S' }); g.m(5, 8, CLOUD16); },
+  wxRain: g => { g.m(3, 2, CLOUD16, { W: 'S' }); for (const x of [5, 8, 11]) g.l(x, 9, x - 2, 13, 'B'); },
+  store: g => { g.b(2, 5, 12, 10, 'W'); g.l(5, 5, 6, 2, 'K'); g.l(10, 5, 9, 2, 'K'); g.l(6, 2, 9, 2, 'K'); g.f(5, 7, 2, 2, 'R'); g.f(8, 7, 2, 2, 'L'); g.f(5, 10, 2, 2, 'B'); g.f(8, 10, 2, 2, 'Y'); },
+  lock: g => { g.o(5, 1, 6, 7, 'K'); g.b(3, 7, 10, 8, 'Y'); g.f(7, 10, 2, 3, 'K'); },
+  edge: g => edgeShape(g, 16),
+  runbox: g => { g.b(1, 3, 14, 10, 'S'); g.f(2, 4, 12, 2, 'N'); g.b(3, 8, 10, 3, 'W'); g.p(4, 9, 'K'); },
+  cpSound: g => ICON_DEFS.s_volume(g),
+  cpKeyboard: g => { g.b(0, 4, 16, 8, 'S'); for (const y of [6, 8]) for (let x = 2; x < 14; x += 2) g.p(x + (y === 8 ? 1 : 0), y, 'W'); g.l(4, 10, 11, 10, 'W'); },
+  cp386: g => { g.b(3, 3, 10, 10, 'K'); for (let i = 0; i < 4; i++) { const v = 4 + i * 2; g.f(v, 1, 1, 2, 'G'); g.f(v, 13, 1, 2, 'G'); g.f(1, v, 2, 1, 'G'); g.f(13, v, 2, 1, 'G'); } g.p(5, 5, 'W'); g.l(6, 8, 9, 8, 'S'); g.l(6, 10, 9, 10, 'S'); },
+  mbStop: g => { g.disc(7.5, 7.5, 7.5, 'K'); g.disc(7.5, 7.5, 6.5, 'R'); g.f(4, 7, 8, 2, 'W'); },
+  mbInfo: g => { balloon16(g); g.f(7, 2, 2, 2, 'B'); g.f(7, 5, 2, 5, 'B'); },
+  mbQuestion: g => { balloon16(g); g.t(6, 3, '?', 'B'); },
+  mbExclaim: g => {
+    for (let y = 1; y < 15; y++) { const half = Math.round((y - 1) * 7 / 13); g.f(8 - half, y, half * 2, 1, 'Y'); g.p(8 - half - 1, y, 'K'); g.p(8 + half, y, 'K'); }
+    g.l(0, 15, 15, 15, 'K'); g.f(7, 5, 2, 5, 'K'); g.f(7, 12, 2, 2, 'K');
+  }
+};
