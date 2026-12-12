@@ -110,42 +110,111 @@
 
 /* ======================= WEATHER ======================= */
 const Weather = {
-  city: 'Shiratori District',
-  CONDS: [['Sunny', 'weather'], ['Partly cloudy', 'weather'], ['Cloudy', 'weather'], ['Rain showers', 'weather']],
+  /* [name, mean high °F, seasonal swing, chance of rain by month, wind mph] */
+  CITIES: [
+    ['Shiratori District', 66, 19, [.10, .15, .25, .25, .25, .50, .40, .20, .40, .30, .20, .10], 7],
+    ['Abydos', 88, 16, [.05, .05, .04, .03, .02, .01, .01, .01, .02, .03, .04, .05], 12],
+    ['Gehenna', 78, 12, [.20, .20, .25, .30, .35, .45, .45, .40, .35, .30, .25, .20], 9],
+    ['Trinity', 62, 15, [.35, .30, .30, .30, .30, .30, .25, .25, .30, .35, .40, .40], 8],
+    ['Millennium', 68, 17, [.15, .15, .20, .25, .25, .40, .35, .25, .35, .25, .20, .15], 6],
+    ['Red Winter', 34, 24, [.45, .40, .35, .30, .30, .30, .30, .30, .35, .40, .45, .45], 14]
+  ],
+  CONDS: [['Sunny', 'wxSunny'], ['Partly cloudy', 'wxPartly'], ['Cloudy', 'wxCloudy'], ['Rain showers', 'wxRain']],
+  get city() { const c = Store.get('weather.city', this.CITIES[0][0]); return this.CITIES.some(x => x[0] === c) ? c : this.CITIES[0][0]; },
+  set city(v) { Store.set('weather.city', v); Sys.emit('settings'); },
   rng(seed) { let s = seed; return () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; }; },
-  day(d) {
-    const seed = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate();
+  day(d, city = this.city) {
+    const ci = Math.max(0, this.CITIES.findIndex(x => x[0] === city)), [, mean, swing, wetBy, windBase] = this.CITIES[ci];
+    const seed = d.getFullYear() * 400 + d.getMonth() * 32 + d.getDate() + ci * 7919;
     const r = this.rng(seed); r(); r();
     // Shiratori District follows Tokyo's climate: highs ~50°F in January, ~88°F in early August; tsuyu rains in June–July.
     const m = d.getMonth(), season = Math.cos((m + d.getDate() / 31 - 7.2) / 12 * Math.PI * 2);
-    const hi = Math.round(66 + season * 19 + r() * 6), lo = hi - 8 - Math.round(r() * 6);
-    const wet = [0.10, 0.15, 0.25, 0.25, 0.25, 0.50, 0.40, 0.20, 0.40, 0.30, 0.20, 0.10][m];
-    const c = r() < wet ? this.CONDS[3] : this.CONDS[Math.floor(r() * 3)];
-    return { hi, lo, cond: c[0], icon: c[1] };
+    const hi = Math.round(mean + season * swing + r() * 6), lo = hi - 8 - Math.round(r() * 6);
+    const wet = wetBy[m];
+    const ci2 = r() < wet ? 3 : Math.floor(r() * 3), c = this.CONDS[ci2];
+    const rain = clamp(Math.round((ci2 === 3 ? 55 + r() * 40 : wet * 60 * (ci2 + 1) / 3 * r()) / 5) * 5, 0, 100);
+    const wind = Math.max(1, Math.round(windBase * (.5 + r())));
+    const humidity = clamp(Math.round(38 + wet * 60 + (ci2 === 3 ? 18 : ci2 * 4) + r() * 10), 10, 100);
+    const doy = Math.floor((d - new Date(d.getFullYear(), 0, 0)) / 864e5), light = 12 + 2.4 * Math.cos((doy - 172) / 365 * Math.PI * 2);
+    const clock = hrs => { const t = new Date(d); t.setHours(Math.floor(hrs), Math.round(hrs % 1 * 60), 0, 0); return t; };
+    return { hi, lo, cond: c[0], icon: c[1], rain, wind, dir: ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.floor(r() * 8)], humidity, sunrise: clock(11.75 - light / 2), sunset: clock(11.75 + light / 2) };
   },
-  unit(f) { return Intl31.get().iMeasure === 0 ? Math.round((f - 32) * 5 / 9) : f; },
-  today() { const d = this.day(Sys.now()), hr = Sys.now().getHours(); const t = Math.round(d.lo + (d.hi - d.lo) * Math.max(0, Math.sin((hr - 6) / 12 * Math.PI))); return { temp: this.unit(t), cond: d.cond, icon: d.icon }; }
+  /* temperature (°F) at an hour of a day: coolest near 5 AM, warmest near 2 PM */
+  at(d, hr, city) { const f = this.day(d, city); return Math.round(f.lo + (f.hi - f.lo) * (1 - Math.cos((hr - 5) / 24 * Math.PI * 2 + (hr > 14 ? .35 : 0))) / 2); },
+  hours(d, city, from = 0, n = 24) {
+    return Array.from({ length: n }, (_, i) => { const t = new Date(d); t.setHours(from + i, 0, 0, 0); const f = this.day(t, city), night = t < f.sunrise || t > f.sunset; return { t, temp: this.at(t, t.getHours(), city), icon: f.icon === 'wxSunny' && night ? 'wxNight' : f.icon, rain: f.rain }; });
+  },
+  metric() { return Intl31.get().iMeasure === 0; },
+  unit(f) { return this.metric() ? Math.round((f - 32) * 5 / 9) : f; },
+  speed(mph) { return this.metric() ? `${Math.round(mph * 1.609)} km/h` : `${mph} mph`; },
+  today(city) {
+    const n = Sys.now(), d = this.day(n, city), t = this.at(n, n.getHours() + n.getMinutes() / 60, city);
+    const night = n < d.sunrise || n > d.sunset;
+    const feels = Math.round(t - (t < 55 ? d.wind * .5 : 0) + (t > 78 ? (d.humidity - 40) * .12 : 0));
+    return Object.assign({}, d, { temp: this.unit(t), feels: this.unit(feels), icon: d.icon === 'wxSunny' && night ? 'wxNight' : d.icon, cond: d.cond === 'Sunny' && night ? 'Clear' : d.cond });
+  }
 };
 Sys.registerApp('weather', {
   name: 'Weather', icon: 'weather', single: true,
   run() {
-    const w = new Win({ title: 'Weather', icon: 'weather', w: 520, h: 330, persist: 'weather' });
+    const w = new Win({ title: 'Weather', icon: 'weather', w: 560, h: 470, minW: 420, minH: 300, persist: 'weather',
+      menu: [
+        { label: '&File', items: [{ label: '&Refresh', key: 'F5', action: () => draw() }, '-', { label: 'E&xit', action: () => w.close() }] },
+        { label: '&Places', items: Weather.CITIES.map(([c]) => ({ label: c, checked: () => Weather.city === c, action: () => { Weather.city = c; sel = 0; draw(); } })) },
+        { label: '&View', items: [
+          { label: '&Fahrenheit', checked: () => !Weather.metric(), action: () => setUnits(1) },
+          { label: '&Celsius', checked: () => Weather.metric(), action: () => setUnits(0) }] }
+      ] });
     w.body.classList.add('w31-weather');
+    let sel = 0;
+    const setUnits = v => { Store.set('intl', Object.assign({}, Store.get('intl', {}), { iMeasure: v })); Sys.emit('settings'); };
+    const chart = hrs => {
+      const W = 504, H = 92, c = h('canvas', { width: W, height: H, class: 'w31-wxchart' }), x = c.getContext('2d');
+      const temps = hrs.map(v => v.temp), lo = Math.min(...temps), hi = Math.max(...temps), span = Math.max(1, hi - lo), step = W / hrs.length;
+      const y = t => 22 + Math.round((hi - t) / span * 34);
+      x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H);
+      hrs.forEach((v, i) => { if (v.rain >= 50) { x.fillStyle = '#00ffff'; x.fillRect(Math.round(i * step), 60, Math.ceil(step), 4); } });
+      x.fillStyle = '#c0c0c0'; x.fillRect(0, 64, W, 1);
+      x.fillStyle = '#ff0000';
+      hrs.forEach((v, i) => { if (i) Raster.line(x, (i - .5) * step, y(temps[i - 1]), (i + .5) * step, y(v.temp), 2); });
+      x.fillStyle = '#000000'; x.font = '13px "W31 MS Sans Serif"'; x.textAlign = 'center';
+      hrs.forEach((v, i) => {
+        if (i % 3) return;
+        const cx = Math.round((i + .5) * step);
+        x.fillRect(cx - 1, y(v.temp) - 1, 4, 4);
+        x.fillText(Weather.unit(v.temp) + '°', cx, y(v.temp) - 7);
+        x.fillText(Intl31.time(v.t).replace(/:00/, '').replace(/ /, ''), cx, 82);
+      });
+      return c;
+    };
     const draw = () => {
+      if (w.closed) return;
       w.body.innerHTML = '';
-      const now = Weather.today(), unit = Intl31.get().iMeasure === 0 ? 'C' : 'F';
-      const big = iconImg('weather'); big.style.width = big.style.height = '96px';
+      const city = Weather.city, now = Weather.today(city), unit = Weather.metric() ? 'C' : 'F';
+      const big = iconImg(now.icon); big.style.width = big.style.height = '96px';
+      const d = new Date(Sys.now()); d.setDate(d.getDate() + sel);
+      const f = sel ? Weather.day(d, city) : now;
       w.body.append(
-        h('div', { class: 'w31-h2', text: Weather.city }),
-        h('div', { class: 'w31-wxnow' }, big, h('div', {}, h('div', { class: 'w31-wxtemp', text: `${now.temp}°${unit}` }), h('div', { class: 'w31-slabel', text: now.cond }), h('div', { class: 'w31-kind', text: `Updated ${Intl31.time(Sys.now())}` }))));
+        h('div', { class: 'w31-h2', style: { marginTop: '4px' }, text: city }),
+        h('div', { class: 'w31-wxnow' }, big,
+          h('div', {}, h('div', { class: 'w31-wxtemp', text: `${now.temp}°${unit}` }), h('div', { class: 'w31-slabel', text: now.cond }), h('div', { class: 'w31-kind', text: `Feels like ${now.feels}°  ·  Updated ${Intl31.time(Sys.now())}` })),
+          h('div', { class: 'w31-wxfacts' }, ...[['Chance of rain', f.rain + '%'], ['Humidity', f.humidity + '%'], ['Wind', `${f.dir} ${Weather.speed(f.wind)}`], ['Sunrise', Intl31.time(f.sunrise)], ['Sunset', Intl31.time(f.sunset)]]
+            .map(([k, v]) => h('div', {}, h('span', { text: k }), h('b', { text: v }))))));
       const days = h('div', { class: 'w31-wxdays' });
       for (let i = 0; i < 5; i++) {
-        const d = new Date(Sys.now()); d.setDate(d.getDate() + i);
-        const f = Weather.day(d);
-        days.appendChild(h('div', { class: 'w31-wxday raised' }, h('div', { class: 'w31-slabel', text: i ? Intl31.DAYS[d.getDay()].slice(0, 3) + ' ' + d.getDate() : 'Today' }), iconImg(f.icon), h('div', { text: `${Weather.unit(f.hi)}° / ${Weather.unit(f.lo)}°` }), h('div', { class: 'w31-kind', text: f.cond })));
+        const dd = new Date(Sys.now()); dd.setDate(dd.getDate() + i);
+        const fd = Weather.day(dd, city);
+        const card = h('div', { class: 'w31-wxday raised' + (i === sel ? ' on' : ''), role: 'button', tabindex: '0', title: `${fd.cond}, ${fd.rain}% chance of rain` },
+          h('div', { class: 'w31-slabel', text: i ? Intl31.DAYS[dd.getDay()].slice(0, 3) + ' ' + dd.getDate() : 'Today' }), iconImg(fd.icon), h('div', { text: `${Weather.unit(fd.hi)}° / ${Weather.unit(fd.lo)}°` }), h('div', { class: 'w31-kind', text: fd.cond }));
+        const pick = () => { sel = i; draw(); };
+        card.addEventListener('pointerup', pick);
+        card.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+        days.appendChild(card);
       }
-      w.body.appendChild(days);
-      w.body.appendChild(h('div', { class: 'w31-kind', text: `Temperatures in °${unit} follow Settings > Time & Language > Region.` }));
+      w.body.append(days,
+        h('div', { class: 'w31-slabel', text: sel ? `Hourly — ${Intl31.DAYS[d.getDay()]}` : 'Hourly — next 24 hours' }),
+        chart(sel ? Weather.hours(d, city, 0, 24) : Weather.hours(Sys.now(), city, Sys.now().getHours(), 24)),
+        h('div', { class: 'w31-kind', text: 'Blue bars mark hours with rain likely. Pick a day for its details; choose a place from the Places menu.' }));
     };
     draw();
     const off = Sys.on('settings', draw), iv = setInterval(draw, 60000);

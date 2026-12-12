@@ -242,6 +242,10 @@
 .w31-wxnow img { image-rendering: pixelated; }
 .w31-wxtemp { font: 64px/72px "W31 Sans 64"; }
 .w31-wxdays { display: flex; gap: 8px; margin-bottom: 10px; }
+.w31-wxday.on { box-shadow: inset 1px 1px 0 var(--btn-shadow), inset -1px -1px 0 var(--btn-highlight); outline: 1px solid #000; }
+.w31-wxfacts { margin-left: auto; font: var(--w31-small); display: grid; gap: 3px; min-width: 150px; }
+.w31-wxfacts div { display: flex; justify-content: space-between; gap: 12px; }
+.w31-wxchart { display: block; image-rendering: pixelated; margin: 2px 0 6px; border: 1px solid #808080; }
 .w31-wxday { width: 90px; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 6px 2px; background: var(--btn-face); color: var(--btn-text); box-shadow: inset 1px 1px 0 var(--btn-highlight), inset -1px -1px 0 var(--btn-shadow); }
 
 /* ======================= MICROSOFT EDGE ======================= */
